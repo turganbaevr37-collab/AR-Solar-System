@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080916">
+  <meta
+    name="description"
+    content="Explore Saturn in interactive 3D and augmented reality with AR Solar System."
+  >
+  <title>Saturn — AR Solar System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script
+    type="module"
+    src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"
+  ></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <div class="star-field" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <a class="brand" href="#home" aria-label="AR Solar System home">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <span>AR SOLAR <strong>SYSTEM</strong></span>
+    </a>
+
+    <button
+      class="menu-toggle"
+      type="button"
+      aria-label="Toggle navigation"
+      aria-expanded="false"
+      aria-controls="primary-navigation"
+    >
+      <span></span><span></span>
+    </button>
+
+    <nav class="navigation" id="primary-navigation" aria-label="Main navigation">
+      <a href="#about">About Saturn</a>
+      <a href="#explore">Explore 3D</a>
+      <a href="#mission">Our mission</a>
+      <a class="nav-cta" href="#explore">Explore Saturn <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main id="home">
+    <section class="hero section-wrap">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-dot"></span> A JOURNEY THROUGH OUR SOLAR SYSTEM</p>
+        <h1>Meet the<br><span>ringed wonder.</span></h1>
+        <p class="hero-description">
+          Explore Saturn from every angle. Discover its magnificent rings,
+          fascinating moons, and the secrets of this distant gas giant.
+        </p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="#explore">
+            Explore in 3D <span aria-hidden="true">↓</span>
+          </a>
+          <a class="text-link" href="#about">Discover Saturn <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="hero-note">
+          <span class="orbit-icon" aria-hidden="true">◉</span>
+          <span>Sixth planet from the Sun <i>·</i> 1.4 billion km away</span>
+        </div>
+      </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <div class="planet-glow"></div>
+        <div class="planet-saturn">
+          <div class="planet-disc"></div>
+          <div class="planet-ring"></div>
+          <div class="planet-ring-front"></div>
+        </div>
+        <span class="orbit orbit-one"></span>
+        <span class="orbit orbit-two"></span>
+        <span class="small-star star-one">✦</span>
+        <span class="small-star star-two">✧</span>
+        <span class="small-star star-three">·</span>
+        <span class="planet-label">SATURN <span>06</span></span>
+      </div>
+      <div class="hero-scroll" aria-hidden="true"><span></span> SCROLL TO EXPLORE</div>
+    </section>
+
+    <section class="about section-wrap" id="about">
+      <div class="section-heading">
+        <p class="eyebrow">THE JEWEL OF THE SOLAR SYSTEM</p>
+        <h2>A world unlike<br>any other.</h2>
+      </div>
+      <div class="about-copy">
+        <p>
+          Saturn is the sixth planet from the Sun and one of the most fascinating
+          planets in our Solar System. It is famous for its beautiful rings, which
+          are made mainly of ice, rock, and dust.
+        </p>
+        <p>
+          Saturn is a gas giant, meaning it does not have a solid surface like
+          Earth. Its atmosphere consists mostly of hydrogen and helium.
+        </p>
+        <a class="text-link" href="#facts">Get to know Saturn <span aria-hidden="true">↓</span></a>
+      </div>
+    </section>
+
+    <section class="facts section-wrap" id="facts">
+      <div class="facts-heading">
+        <div>
+          <p class="eyebrow">A FEW COSMIC DETAILS</p>
+          <h2>Saturn by the numbers</h2>
+        </div>
+        <p>Small facts. <span>Big universe.</span></p>
+      </div>
+
+      <div class="fact-grid">
+        <article class="fact-card">
+          <span class="fact-number">02</span>
+          <span class="fact-icon" aria-hidden="true">◉</span>
+          <h3>Second largest</h3>
+          <p>Saturn is the second-largest planet in the Solar System.</p>
+        </article>
+        <article class="fact-card">
+          <span class="fact-number">ICE</span>
+          <span class="fact-icon" aria-hidden="true">✧</span>
+          <h3>Rings of wonder</h3>
+          <p>Its rings are made of billions of pieces of ice and rock.</p>
+        </article>
+        <article class="fact-card">
+          <span class="fact-number">10.7</span>
+          <span class="fact-icon" aria-hidden="true">◷</span>
+          <h3>A speedy day</h3>
+          <p>A day on Saturn lasts approximately 10.7 hours.</p>
+        </article>
+        <article class="fact-card">
+          <span class="fact-number">29</span>
+          <span class="fact-icon" aria-hidden="true">↻</span>
+          <h3>Long journey</h3>
+          <p>One year on Saturn is equal to about 29 Earth years.</p>
+        </article>
+        <article class="fact-card fact-card-wide">
+          <span class="fact-number">145+</span>
+          <span class="fact-icon" aria-hidden="true">✦</span>
+          <h3>A family of moons</h3>
+          <p>
+            Saturn has many moons, including Titan, one of the largest moons in
+            the Solar System.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="explore section-wrap" id="explore">
+      <div class="explore-heading">
+        <div>
+          <p class="eyebrow">YOUR OWN COSMIC EXPLORATION</p>
+          <h2>Explore Saturn in 3D</h2>
+          <p>Discover Saturn from every angle. Drag to rotate and use the controls to zoom in.</p>
+        </div>
+        <div class="viewer-hint"><span class="drag-icon" aria-hidden="true">⤢</span> DRAG TO EXPLORE</div>
+      </div>
+
+      <div class="viewer-shell">
+        <div class="viewer-topline">
+          <span><span class="live-dot"></span> INTERACTIVE MODEL</span>
+          <span class="viewer-topline-right">SATURN <span>·</span> SOLAR SYSTEM / 06</span>
+        </div>
+
+        <div class="model-wrap">
+          <div class="model-backdrop" aria-hidden="true"></div>
+          <model-viewer
+            id="saturn-model"
+            src="https://nasa3d.arc.nasa.gov/shared_assets/models/saturn/saturn.glb"
+            alt="Interactive 3D model of Saturn with its rings"
+            ar
+            ar-modes="webxr scene-viewer quick-look"
+            ar-scale="auto"
+            camera-controls
+            auto-rotate
+            auto-rotate-delay="1200"
+            rotation-per-second="18deg"
+            camera-orbit="0deg 75deg 3.2m"
+            min-camera-orbit="auto auto 1.5m"
+            max-camera-orbit="auto auto 7m"
+            interaction-prompt="auto"
+            shadow-intensity="1"
+            exposure="1"
+            loading="eager"
+          >
+            <div class="model-loading" slot="poster">
+              <span class="loader"></span>
+              <span>Preparing your view of Saturn…</span>
+            </div>
+
+            <button class="ar-button" slot="ar-button" type="button">
+              <span aria-hidden="true">⌖</span>
+              View in AR
+            </button>
+          </model-viewer>
+
+          <div class="model-controls" aria-label="Model controls">
+            <button id="rotate-toggle" class="control-button" type="button" aria-pressed="true">
+              <span aria-hidden="true">Ⅱ</span> Pause rotation
+            </button>
+            <button id="reset-view" class="control-button" type="button">
+              <span aria-hidden="true">↺</span> Reset view
+            </button>
+          </div>
+          <p class="ar-status" id="ar-status" aria-live="polite">
+            Drag to rotate · Scroll or pinch to zoom
+          </p>
+        </div>
+        <div class="viewer-caption">
+          <span>Saturn</span>
+          <span>Turn your screen into a window to space.</span>
+        </div>
+      </div>
+      <p class="ar-footnote">
+        On a compatible smartphone, tap <strong>View in AR</strong> to place Saturn in your space.
+        AR requires a supported device and browser.
+      </p>
+    </section>
+
+    <section class="mission section-wrap" id="mission">
+      <div class="mission-orbit" aria-hidden="true">
+        <div class="mission-orbit-ring"></div>
+        <div class="mission-star">✦</div>
+        <div class="mission-planet"></div>
+      </div>
+      <div class="mission-copy">
+        <p class="eyebrow">WHY WE LOOK UP</p>
+        <h2>Space is for<br><span>everyone.</span></h2>
+        <p>
+          Our goal is to make astronomy more interesting and accessible through
+          modern technology. By combining 3D visualization and augmented reality,
+          we create a new way to explore the universe.
+        </p>
+        <div class="mission-mantra">Explore. <span>Discover.</span> Experience.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand" href="#home">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <span>AR SOLAR <strong>SYSTEM</strong></span>
+    </a>
+    <p>Made for curious minds, looking up.</p>
+    <a href="#home" class="back-to-top">BACK TO TOP ↑</a>
+  </footer>
+</body>
+</html>
