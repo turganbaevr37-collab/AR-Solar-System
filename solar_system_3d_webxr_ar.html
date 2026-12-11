@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Күн Жүйесі / Solar System — 3D & WebXR AR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+    :root {
+      --glass-bg: rgba(10, 15, 30, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #040711;
+      color: #f8fafc;
+      user-select: none;
+    }
+
+    body.xr-active {
+      background: transparent !important;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Custom Range Slider */
+    input[type="range"].solar-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+    }
+
+    input[type="range"].solar-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px var(--accent-glow);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].solar-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"].solar-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 12px var(--accent-glow);
+      cursor: pointer;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.45); }
+      50% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
+    }
+
+    .ar-btn-pulse {
+      animation: pulseGlow 2.4s infinite;
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D / WebXR Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Top Bar HUD -->
+  <header id="top-hud" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & AR Status -->
+    <div class="glass rounded-2xl px-3.5 py-2.5 flex items-center gap-3 pointer-events-auto max-w-full">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-sky-500 flex items-center justify-center shrink-0 shadow-lg">
+        <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="12" r="5" />
+          <path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+          Күн Жүйесі <span class="text-sky-300 font-medium">/ Solar System</span>
+        </h1>
+        <p id="ar-status-text" class="text-[11px] sm:text-xs text-slate-300 truncate">
+          WebXR AR күйі тексерілуде...
+        </p>
+      </div>
+    </div>
+
+    <!-- Right Action Buttons: Audio, Reset View, Enter/Exit AR -->
+    <div class="flex items-center gap-2 pointer-events-auto ml-auto">
+      <!-- Sound Toggle -->
+      <button
+        id="sound-toggle-btn"
+        type="button"
+        title="Дыбысты қосу / өшіру (Audio)"
+        class="glass rounded-xl p-2.5 sm:px-3 sm:py-2.5 text-slate-200 hover:text-white hover:border-sky-400/50 transition flex items-center gap-1.5 text-xs font-medium"
+      >
+        <span id="sound-icon-on" class="hidden">
+          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+          </svg>
+        </span>
+        <span id="sound-icon-off">
+          <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/>
+          </svg>
+        </span>
+        <span class="hidden md:inline" id="sound-label">Дыбыс: Өшірулі</span>
+      </button>
+
+      <!-- Reset Camera Button -->
+      <button
+        id="reset-view-btn"
+        type="button"
+        class="glass rounded-xl px-3 py-2.5 text-slate-200 hover:text-white hover:border-sky-400/50 transition flex items-center gap-1.5 text-xs font-medium"
+      >
+        <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span class="hidden sm:inline">Камераны қалпына келтіру / Reset View</span>
+        <span class="sm:hidden">Reset</span>
+      </button>
+
+      <!-- Enter AR Button -->
+      <button
+        id="enter-ar-btn"
+        type="button"
+        class="rounded-xl px-3.5 py-2.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-semibold text-xs sm:text-sm shadow-lg flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed ar-btn-pulse"
+      >
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+        </svg>
+        <span id="ar-btn-label">AR режиміне өту / Enter AR</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- AR Placement Hint Banner (shown during active immersive-ar session) -->
+  <div id="ar-placement-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass rounded-2xl px-4 py-2.5 text-center max-w-[92vw] pointer-events-none">
+    <p id="ar-placement-msg" class="text-xs sm:text-sm font-medium text-sky-200">
+      Жазық бетті іздеуде... Экранды басып Күн жүйесін орналастырыңыз.
+    </p>
+  </div>
+
+  <!-- Planet Info Card (Right / Bottom Drawer when a body is selected) -->
+  <aside
+    id="info-card"
+    class="hidden fixed bottom-28 sm:bottom-auto sm:top-20 right-3 left-3 sm:left-auto sm:w-96 z-20 glass rounded-2xl p-4 sm:p-5 transition-all duration-300"
+  >
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <span id="info-swatch" class="w-5 h-5 rounded-full shrink-0 border border-white/40 shadow-md"></span>
+        <div class="min-w-0">
+          <h2 id="info-title-kk" class="text-lg font-bold text-white leading-tight truncate"></h2>
+          <p id="info-title-en" class="text-xs text-sky-300 font-medium"></p>
+        </div>
+      </div>
+      <button
+        id="close-info-btn"
+        type="button"
+        aria-label="Жабу"
+        class="rounded-lg p-1.5 text-slate-300 hover:text-white hover:bg-white/10 transition shrink-0"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2 mt-3.5 text-center">
+      <div class="rounded-xl bg-white/5 border border-white/10 p-2">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Қашықтық</div>
+        <div id="info-distance" class="text-xs font-semibold text-white mt-0.5"></div>
+      </div>
+      <div class="rounded-xl bg-white/5 border border-white/10 p-2">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Айналу кезеңі</div>
+        <div id="info-period" class="text-xs font-semibold text-white mt-0.5"></div>
+      </div>
+      <div class="rounded-xl bg-white/5 border border-white/10 p-2">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400">Радиус</div>
+        <div id="info-radius" class="text-xs font-semibold text-white mt-0.5"></div>
+      </div>
+    </div>
+
+    <p id="info-desc" class="mt-3.5 text-xs sm:text-sm leading-relaxed text-slate-200"></p>
+  </aside>
+
+  <!-- Toast / Status Notification Box (replaces alert()) -->
+  <div
+    id="toast-box"
+    class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass rounded-2xl px-4 py-2.5 text-xs sm:text-sm text-amber-200 border border-amber-400/30 max-w-md text-center transition"
+  ></div>
+
+  <!-- Bottom Floating Controls & Celestial Quick Selector -->
+  <footer id="bottom-hud" class="fixed bottom-3 left-3 right-3 z-20 flex flex-col gap-2 pointer-events-none">
+    <!-- Celestial Quick Selector Pills -->
+    <div id="body-selector" class="flex items-center gap-1.5 overflow-x-auto custom-scroll pb-1 pointer-events-auto"></div>
+
+    <!-- Main Playback, Speed & Scale Controls -->
+    <div class="glass rounded-2xl p-3 sm:px-4 sm:py-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 pointer-events-auto">
+      <!-- Play / Pause & Orbits Toggle -->
+      <div class="flex items-center justify-between md:justify-start gap-2 shrink-0">
+        <button
+          id="play-pause-btn"
+          type="button"
+          class="rounded-xl px-3.5 py-2 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-semibold text-xs sm:text-sm flex items-center gap-2 transition"
+        >
+          <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+          </svg>
+          <svg id="icon-play" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          <span id="play-pause-label">Кідірту / Pause</span>
+        </button>
+
+        <button
+          id="orbits-toggle-btn"
+          type="button"
+          class="rounded-xl px-3 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-medium transition"
+        >
+          Орбиталар: Ашық
+        </button>
+      </div>
+
+      <!-- Speed & Scale Sliders -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1 max-w-2xl">
+        <!-- Orbit Speed -->
+        <div class="flex flex-col gap-1">
+          <div class="flex justify-between text-[11px] text-slate-300">
+            <span>Орбита жылдамдығы / Orbit Speed</span>
+            <span id="speed-value" class="font-semibold text-sky-300">1.0x</span>
+          </div>
+          <input id="speed-slider" type="range" min="0" max="5" step="0.1" value="1" class="solar-slider" />
+        </div>
+
+        <!-- System Scale -->
+        <div class="flex flex-col gap-1">
+          <div class="flex justify-between text-[11px] text-slate-300">
+            <span>Жүйе масштабы / Scale</span>
+            <span id="scale-value" class="font-semibold text-sky-300">1.00x</span>
+          </div>
+          <input id="scale-slider" type="range" min="0.25" max="2.5" step="0.05" value="1" class="solar-slider" />
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. CELESTIAL BODIES DATA (Kazakh + English labels & astronomy facts)
+      // =========================================================================
+      const CELESTIAL_DATA = [
+        {
+          id: 'sun',
+          nameKk: 'Күн',
+          nameEn: 'Sun',
+          color: '#fbbf24',
+          radius: 2.3,
+          distance: 0,
+          eccentricity: 0,
+          orbitSpeed: 0,
+          rotationSpeed: 0.25,
+          inclination: 0,
+          distanceText: '0 а.б. (Орталық)',
+          periodText: '~27 күн (өз осі)',
+          radiusText: '696 340 км',
+          desc: 'Күн жүйесінің орталығындағы алып сары ергежейлі жұлдыз. Ол жүйе жалпы массасының 99,86%-ын құрайды және барлық планеталарға жарық пен жылу береді.'
+        },
+        {
+          id: 'mercury',
+          nameKk: 'Меркурий',
+          nameEn: 'Mercury',
+          color: '#a8a29e',
+          radius: 0.36,
+          distance: 4.1,
+          eccentricity: 0.06,
+          orbitSpeed: 1.65,
+          rotationSpeed: 0.35,
+          inclination: 0.04,
+          distanceText: '57,9 млн км',
+          periodText: '88 күн',
+          radiusText: '2 439,7 км',
+          desc: 'Күнге ең жақын әрі ең кіші планета. Кратерлерге толы бетінде күндіз және түнде температура айырмашылығы өте үлкен.'
+        },
+        {
+          id: 'venus',
+          nameKk: 'Шолпан',
+          nameEn: 'Venus',
+          color: '#eab308',
+          radius: 0.62,
+          distance: 6.1,
+          eccentricity: 0.01,
+          orbitSpeed: 1.18,
+          rotationSpeed: -0.22,
+          inclination: 0.03,
+          distanceText: '108,2 млн км',
+          periodText: '224,7 күн',
+          radiusText: '6 051,8 км',
+          desc: 'Қалың көмірқышқыл газы мен күкірт қышқылы бұлттарымен қапталған ең ыстық планета. Өз осінен кері бағытта баяу айналады.'
+        },
+        {
+          id: 'earth',
+          nameKk: 'Жер',
+          nameEn: 'Earth',
+          color: '#38bdf8',
+          radius: 0.66,
+          distance: 8.6,
+          eccentricity: 0.017,
+          orbitSpeed: 1.0,
+          rotationSpeed: 1.2,
+          inclination: 0.01,
+          distanceText: '149,6 млн км',
+          periodText: '365,25 күн',
+          radiusText: '6 371 км',
+          desc: 'Біздің ортақ үйіміз — сұйық мұхиттары, құрлықтары, қорғаныш атмосферасы және тіршілігі бар жалғыз белгілі планета. Серігі — Ай.'
+        },
+        {
+          id: 'mars',
+          nameKk: 'Марс',
+          nameEn: 'Mars',
+          color: '#ef4444',
+          radius: 0.46,
+          distance: 11.2,
+          eccentricity: 0.05,
+          orbitSpeed: 0.8,
+          rotationSpeed: 1.15,
+          inclination: 0.03,
+          distanceText: '227,9 млн км',
+          periodText: '687 күн',
+          radiusText: '3 389,5 км',
+          desc: 'Темір оксидіне бай топырағына байланысты «Қызыл планета» аталады. Мұнда Күн жүйесіндегі ең биік Олимп жанартауы орналасқан.'
+        },
+        {
+          id: 'jupiter',
+          nameKk: 'Юпитер',
+          nameEn: 'Jupiter',
+          color: '#d97706',
+          radius: 1.48,
+          distance: 15.6,
+          eccentricity: 0.03,
+          orbitSpeed: 0.45,
+          rotationSpeed: 2.2,
+          inclination: 0.02,
+          distanceText: '778,5 млн км',
+          periodText: '11,86 жыл',
+          radiusText: '69 911 км',
+          desc: 'Күн жүйесіндегі ең ірі газ алыбы. Түрлі-түсті бұлт жолақтары мен ғасырлар бойы созылған Үлкен Қызыл Дақ дауылымен ерекшеленеді.'
+        },
+        {
+          id: 'saturn',
+          nameKk: 'Сатурн',
+          nameEn: 'Saturn',
+          color: '#fcd34d',
+          radius: 1.22,
+          distance: 20.4,
+          eccentricity: 0.04,
+          orbitSpeed: 0.32,
+          rotationSpeed: 1.9,
+          inclination: 0.04,
+          hasRing: 'saturn',
+          distanceText: '1,43 млрд км',
+          periodText: '29,45 жыл',
+          radiusText: '58 232 км',
+          desc: 'Мұз бен тас бөлшектерінен тұратын жарқыраған сақиналар жүйесімен танымал газ алыбы. Орташа тығыздығы судан да төмен.'
+        },
+        {
+          id: 'uranus',
+          nameKk: 'Уран',
+          nameEn: 'Uranus',
+          color: '#67e8f9',
+          radius: 0.92,
+          distance: 24.8,
+          eccentricity: 0.03,
+          orbitSpeed: 0.22,
+          rotationSpeed: -1.3,
+          inclination: 0.02,
+          hasRing: 'uranus',
+          distanceText: '2,87 млрд км',
+          periodText: '84 жыл',
+          radiusText: '25 362 км',
+          desc: 'Мұз алыбы. Айналу осі орбита жазықтығына қатысты шамамен 98° қисайғандықтан, ол «бүйірімен домалап» келе жатқандай көрінеді.'
+        },
+        {
+          id: 'neptune',
+          nameKk: 'Нептун',
+          nameEn: 'Neptune',
+          color: '#3b82f6',
+          radius: 0.89,
+          distance: 28.8,
+          eccentricity: 0.01,
+          orbitSpeed: 0.16,
+          rotationSpeed: 1.4,
+          inclination: 0.03,
+          distanceText: '4,50 млрд км',
+          periodText: '164,8 жыл',
+          radiusText: '24 622 км',
+          desc: 'Күннен ең алыс орналасқан көкшіл мұз алыбы. Атмосферасында дыбыс жылдамдығынан да асатын өте күшті желдер соғады.'
+        }
+      ];
+
+      // =========================================================================
+      // 2. PROCEDURAL HTML5 CANVAS TEXTURES (No external image URLs)
+      // =========================================================================
+      function createProceduralTexture(bodyId) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        if (bodyId === 'sun') {
+          const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+          grad.addColorStop(0, '#ffedd5');
+          grad.addColorStop(0.35, '#fb923c');
+          grad.addColorStop(0.7, '#f59e0b');
+          grad.addColorStop(1, '#ea580c');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Solar granulation & flares
+          for (let i = 0; i < 450; i++) {
+            const x = Math.random() * canvas.width;
+            const y = Math.random() * canvas.height;
+            const r = 3 + Math.random() * 14;
+            ctx.fillStyle = Math.random() > 0.45
+              ? 'rgba(254, 240, 138, 0.28)'
+              : 'rgba(194, 65, 12, 0.22)';
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (bodyId === 'mercury') {
+          ctx.fillStyle = '#8c8680';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          for (let i = 0; i < 180; i++) {
+            const x = Math.random() * canvas.width;
+            const y = Math.random() * canvas.height;
+            const r = 2 + Math.random() * 10;
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(60, 56, 52, 0.35)' : 'rgba(200, 194, 186, 0.22)';
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (bodyId === 'venus') {
+          const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+          grad.addColorStop(0, '#fde68a');
+          grad.addColorStop(0.5, '#eab308');
+          grad.addColorStop(1, '#ca8a04');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          for (let i = 0; i < 36; i++) {
+            const y = (i / 36) * canvas.height;
+            ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 251, 235, 0.25)' : 'rgba(161, 98, 7, 0.2)';
+            ctx.lineWidth = 4 + Math.random() * 6;
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.bezierCurveTo(170, y + 12, 340, y - 12, canvas.width, y);
+            ctx.stroke();
+          }
+        } else if (bodyId === 'earth') {
+          // Oceans
+          const oceanGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+          oceanGrad.addColorStop(0, '#bae6fd');
+          oceanGrad.addColorStop(0.15, '#0284c7');
+          oceanGrad.addColorStop(0.5, '#0369a1');
+          oceanGrad.addColorStop(0.85, '#0284c7');
+          oceanGrad.addColorStop(1, '#e0f2fe');
+          ctx.fillStyle = oceanGrad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Continents
+          const continents = [
+            { x: 95, y: 85, rx: 48, ry: 32, c: '#22c55e' },
+            { x: 120, y: 155, rx: 32, ry: 46, c: '#16a34a' },
+            { x: 265, y: 78, rx: 56, ry: 28, c: '#4ade80' },
+            { x: 270, y: 140, rx: 38, ry: 44, c: '#15803d' },
+            { x: 350, y: 95, rx: 65, ry: 34, c: '#22c55e' },
+            { x: 415, y: 175, rx: 34, ry: 20, c: '#16a34a' }
+          ];
+          continents.forEach((ct) => {
+            ctx.fillStyle = ct.c;
+            ctx.beginPath();
+            ctx.ellipse(ct.x, ct.y, ct.rx, ct.ry, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // Cloud wisps
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+          for (let i = 0; i < 45; i++) {
+            ctx.beginPath();
+            ctx.ellipse(
+              Math.random() * canvas.width,
+              Math.random() * canvas.height,
+              14 + Math.random() * 24,
+              3 + Math.random() * 6,
+              0,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+          }
+        } else if (bodyId === 'moon') {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          for (let i = 0; i < 90; i++) {
+            ctx.fillStyle = 'rgba(71, 85, 105, 0.32)';
+            ctx.beginPath();
+            ctx.arc(
+              Math.random() * canvas.width,
+              Math.random() * canvas.height,
+              2 + Math.random() * 8,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+          }
+        } else if (bodyId === 'mars') {
+          ctx.fillStyle = '#c2410c';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          for (let i = 0; i < 90; i++) {
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(153, 27, 27, 0.35)' : 'rgba(251, 146, 60, 0.22)';
+            ctx.beginPath();
+            ctx.arc(
+              Math.random() * canvas.width,
+              Math.random() * canvas.height,
+              4 + Math.random() * 18,
+              0,
+              Math.PI * 2
+            );
+            ctx.fill();
+          }
+          // Polar ice caps
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.fillRect(0, 0, canvas.width, 14);
+          ctx.fillRect(0, canvas.height - 14, canvas.width, 14);
+        } else if (bodyId === 'jupiter') {
+          const bands = ['#d97706', '#fef3c7', '#b45309', '#fde68a', '#92400e', '#f59e0b', '#78350f', '#fef08a'];
+          const bandH = canvas.height / bands.length;
+          bands.forEach((col, idx) => {
+            ctx.fillStyle = col;
+            ctx.fillRect(0, idx * bandH, canvas.width, bandH + 1);
+          });
+          // Great Red Spot
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.ellipse(310, 152, 34, 18, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(254, 243, 199, 0.5)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else if (bodyId === 'saturn') {
+          const bands = ['#fde68a', '#f59e0b', '#fef3c7', '#d97706', '#fcd34d', '#b45309'];
+          const bandH = canvas.height / bands.length;
+          bands.forEach((col, idx) => {
+            ctx.fillStyle = col;
+            ctx.fillRect(0, idx * bandH, canvas.width, bandH + 1);
+          });
+        } else if (bodyId === 'uranus') {
+          const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+          grad.addColorStop(0, '#a5f3fc');
+          grad.addColorStop(0.5, '#22d3ee');
+          grad.addColorStop(1, '#0891b2');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        } else if (bodyId === 'neptune') {
+          const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+          grad.addColorStop(0, '#60a5fa');
+          grad.addColorStop(0.5, '#2563eb');
+          grad.addColorStop(1, '#1e3a8a');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          // Dark storm oval
+          ctx.fillStyle = 'rgba(30, 58, 138, 0.55)';
+          ctx.beginPath();
+          ctx.ellipse(210, 138, 26, 13, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.needsUpdate = true;
+        return texture;
+      }
+
+      function createRingTexture(type) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 64;
+        const ctx = canvas.getContext('2d');
+
+        if (type === 'saturn') {
+          const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
+          grad.addColorStop(0.0, 'rgba(253, 230, 138, 0.05)');
+          grad.addColorStop(0.2, 'rgba(253, 230, 138, 0.72)');
+          grad.addColorStop(0.48, 'rgba(217, 119, 6, 0.82)');
+          grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.08)'); // Cassini-like gap
+          grad.addColorStop(0.62, 'rgba(254, 243, 199, 0.65)');
+          grad.addColorStop(0.92, 'rgba(245, 158, 11, 0.35)');
+          grad.addColorStop(1.0, 'rgba(253, 230, 138, 0.0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        } else {
+          const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
+          grad.addColorStop(0.0, 'rgba(165, 243, 252, 0.0)');
+          grad.addColorStop(0.4, 'rgba(165, 243, 252, 0.25)');
+          grad.addColorStop(0.7, 'rgba(103, 232, 249, 0.35)');
+          grad.addColorStop(1.0, 'rgba(165, 243, 252, 0.0)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // =========================================================================
+      // 3. OPTIONAL SUBTLE WEB AUDIO API SYNTHESIZER
+      // =========================================================================
+      class SpaceAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = false;
+          this.droneGain = null;
+          this.osc1 = null;
+          this.osc2 = null;
+        }
+
+        toggle() {
+          if (!this.enabled) {
+            this.enable();
+          } else {
+            this.disable();
+          }
+          return this.enabled;
+        }
+
+        enable() {
+          try {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+
+            if (!this.osc1) {
+              this.droneGain = this.ctx.createGain();
+              this.droneGain.gain.setValueAtTime(0.001, this.ctx.currentTime);
+              this.droneGain.gain.exponentialRampToValueAtTime(0.03, this.ctx.currentTime + 1.2);
+
+              const filter = this.ctx.createBiquadFilter();
+              filter.type = 'lowpass';
+              filter.frequency.setValueAtTime(220, this.ctx.currentTime);
+
+              this.osc1 = this.ctx.createOscillator();
+              this.osc1.type = 'sine';
+              this.osc1.frequency.setValueAtTime(55, this.ctx.currentTime); // A1
+
+              this.osc2 = this.ctx.createOscillator();
+              this.osc2.type = 'triangle';
+              this.osc2.frequency.setValueAtTime(82.41, this.ctx.currentTime); // E2
+
+              this.osc1.connect(filter);
+              this.osc2.connect(filter);
+              filter.connect(this.droneGain);
+              this.droneGain.connect(this.ctx.destination);
+
+              this.osc1.start();
+              this.osc2.start();
+            } else if (this.droneGain) {
+              this.droneGain.gain.cancelScheduledValues(this.ctx.currentTime);
+              this.droneGain.gain.setTargetAtTime(0.03, this.ctx.currentTime, 0.25);
+            }
+
+            this.enabled = true;
+          } catch (err) {
+            console.warn('Audio init error:', err);
+          }
+        }
+
+        disable() {
+          this.enabled = false;
+          if (this.droneGain && this.ctx) {
+            this.droneGain.gain.cancelScheduledValues(this.ctx.currentTime);
+            this.droneGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.15);
+          }
+        }
+
+        playSelectTone(index = 0) {
+          if (!this.enabled || !this.ctx) return;
+          try {
+            const now = this.ctx.currentTime;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            const baseFreq = 261.63 * Math.pow(1.06, index % 10);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(baseFreq, now);
+            osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.14);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.linearRampToValueAtTime(0.06, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.22);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.24);
+          } catch (_) {}
+        }
+      }
+
+      const spaceAudio = new SpaceAudio();
+
+      // =========================================================================
+      // 4. THREE.JS SCENE, CELESTIAL OBJECTS & INTERACTION
+      // =========================================================================
+      const container = document.getElementById('canvas-container');
+      const scene = new THREE.Scene();
+
+      const camera = new THREE.PerspectiveCamera(
+        52,
+        window.innerWidth / window.innerHeight,
+        0.05,
+        350
+      );
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.xr.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.55);
+      scene.add(ambientLight);
+
+      const sunPointLight = new THREE.PointLight(0xfffbeb, 2.8, 160, 0.6);
+      scene.add(sunPointLight);
+
+      // Starfield (hidden automatically when entering AR)
+      function createStarfield() {
+        const starCount = 2200;
+        const positions = new Float32Array(starCount * 3);
+        const colors = new Float32Array(starCount * 3);
+        const color = new THREE.Color();
+
+        for (let i = 0; i < starCount; i++) {
+          const r = 90 + Math.random() * 140;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+
+          positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          positions[i * 3 + 1] = r * Math.cos(phi);
+          positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+          const tint = Math.random();
+          if (tint > 0.75) color.setHex(0xbae6fd);
+          else if (tint > 0.45) color.setHex(0xfef08a);
+          else color.setHex(0xffffff);
+
+          colors[i * 3] = color.r;
+          colors[i * 3 + 1] = color.g;
+          colors[i * 3 + 2] = color.b;
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+        const mat = new THREE.PointsMaterial({
+          size: 0.75,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9
+        });
+
+        return new THREE.Points(geo, mat);
+      }
+
+      const starfield = createStarfield();
+      scene.add(starfield);
+
+      // Root group for the entire Solar System (allows scaling & AR surface placement)
+      const solarSystemGroup = new THREE.Group();
+      scene.add(solarSystemGroup);
+
+      // Selection ring around currently focused celestial body
+      const selectionRingGeo = new THREE.RingGeometry(1.18, 1.32, 48);
+      selectionRingGeo.rotateX(-Math.PI / 2);
+      const selectionRingMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9
+      });
+      const selectionRing = new THREE.Mesh(selectionRingGeo, selectionRingMat);
+      selectionRing.visible = false;
+      scene.add(selectionRing);
+
+      // Build Sun & Planets
+      const bodyEntries = [];
+      const orbitLines = [];
+      const pickableMeshes = [];
+      let moonPivot = null;
+      let moonMesh = null;
+
+      CELESTIAL_DATA.forEach((data, idx) => {
+        const tex = createProceduralTexture(data.id);
+
+        if (data.id === 'sun') {
+          const sunGeo = new THREE.SphereGeometry(data.radius, 48, 48);
+          const sunMat = new THREE.MeshBasicMaterial({ map: tex });
+          const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+          sunMesh.userData = { bodyIndex: idx };
+          solarSystemGroup.add(sunMesh);
+          pickableMeshes.push(sunMesh);
+
+          // Soft outer glow halo
+          const glowGeo = new THREE.SphereGeometry(data.radius * 1.18, 36, 36);
+          const glowMat = new THREE.MeshBasicMaterial({
+            color: 0xf59e0b,
+            transparent: true,
+            opacity: 0.18,
+            side: THREE.BackSide
+          });
+          const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+          sunMesh.add(glowMesh);
+
+          bodyEntries.push({
+            data,
+            mesh: sunMesh,
+            angle: 0,
+            index: idx
+          });
+          return;
+        }
+
+        // Elliptical orbit line
+        const orbitPoints = [];
+        const segments = 128;
+        const a = data.distance;
+        const b = data.distance * (1 - data.eccentricity);
+        for (let s = 0; s <= segments; s++) {
+          const t = (s / segments) * Math.PI * 2;
+          orbitPoints.push(new THREE.Vector3(Math.cos(t) * a, 0, Math.sin(t) * b));
+        }
+        const orbitGeo = new THREE.BufferGeometry().setFromPoints(orbitPoints);
+        const orbitMat = new THREE.LineBasicMaterial({
+          color: 0x94a3b8,
+          transparent: true,
+          opacity: 0.28
+        });
+        const orbitLine = new THREE.Line(orbitGeo, orbitMat);
+        orbitLine.rotation.z = data.inclination;
+        solarSystemGroup.add(orbitLine);
+        orbitLines.push(orbitLine);
+
+        // Orbit pivot group
+        const orbitPivot = new THREE.Group();
+        orbitPivot.rotation.z = data.inclination;
+        solarSystemGroup.add(orbitPivot);
+
+        // Planet mesh
+        const planetGeo = new THREE.SphereGeometry(data.radius, 36, 36);
+        const planetMat = new THREE.MeshStandardMaterial({
+          map: tex,
+          roughness: 0.72,
+          metalness: 0.08
+        });
+        const planetMesh = new THREE.Mesh(planetGeo, planetMat);
+        planetMesh.userData = { bodyIndex: idx };
+        orbitPivot.add(planetMesh);
+        pickableMeshes.push(planetMesh);
+
+        // Rings for Saturn & Uranus
+        if (data.hasRing) {
+          const innerR = data.radius * (data.hasRing === 'saturn' ? 1.32 : 1.38);
+          const outerR = data.radius * (data.hasRing === 'saturn' ? 2.25 : 1.72);
+          const ringGeo = new THREE.RingGeometry(innerR, outerR, 64);
+          ringGeo.rotateX(-Math.PI / 2);
+
+          // Map radial UVs cleanly for ring texture
+          const posAttr = ringGeo.attributes.position;
+          const uvAttr = ringGeo.attributes.uv;
+          for (let v = 0; v < posAttr.count; v++) {
+            const vx = posAttr.getX(v);
+            const vz = posAttr.getZ(v);
+            const dist = Math.sqrt(vx * vx + vz * vz);
+            const u = THREE.MathUtils.clamp((dist - innerR) / (outerR - innerR), 0, 1);
+            uvAttr.setXY(v, u, 0.5);
+          }
+
+          const ringMat = new THREE.MeshBasicMaterial({
+            map: createRingTexture(data.hasRing),
+            side: THREE.DoubleSide,
+            transparent: true
+          });
+          const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+          ringMesh.rotation.z = data.hasRing === 'saturn' ? 0.44 : 1.55;
+          planetMesh.add(ringMesh);
+        }
+
+        // Moon for Earth (Ай)
+        if (data.id === 'earth') {
+          moonPivot = new THREE.Group();
+          planetMesh.add(moonPivot);
+          const moonGeo = new THREE.SphereGeometry(0.18, 24, 24);
+          const moonMat = new THREE.MeshStandardMaterial({
+            map: createProceduralTexture('moon'),
+            roughness: 0.9
+          });
+          moonMesh = new THREE.Mesh(moonGeo, moonMat);
+          moonMesh.position.set(1.25, 0.08, 0);
+          moonPivot.add(moonMesh);
+        }
+
+        const startAngle = idx * 0.95;
+        planetMesh.position.set(Math.cos(startAngle) * a, 0, Math.sin(startAngle) * b);
+
+        bodyEntries.push({
+          data,
+          mesh: planetMesh,
+          a,
+          b,
+          angle: startAngle,
+          index: idx
+        });
+      });
+
+      // =========================================================================
+      // 5. CAMERA ORBIT / PAN / ZOOM CONTROLS (Desktop & Touch friendly)
+      // =========================================================================
+      let spherical = new THREE.Spherical(38, 1.08, 0.65);
+      const cameraTarget = new THREE.Vector3(0, 0, 0);
+      let isDragging = false;
+      let dragMode = 'orbit'; // 'orbit' or 'pan'
+      let prevPointer = { x: 0, y: 0 };
+      let activePinchDist = null;
+      let selectedBodyIndex = null;
+
+      function updateCameraFromSpherical() {
+        if (renderer.xr.isPresenting) return;
+        const offset = new THREE.Vector3().setFromSpherical(spherical);
+        camera.position.copy(cameraTarget).add(offset);
+        camera.lookAt(cameraTarget);
+      }
+
+      function resetView() {
+        selectedBodyIndex = null;
+        selectionRing.visible = false;
+        infoCard.classList.add('hidden');
+        cameraTarget.set(0, 0, 0);
+        spherical.set(38, 1.08, 0.65);
+        updateCameraFromSpherical();
+      }
+
+      updateCameraFromSpherical();
+
+      // Raycasting for clicking/tapping celestial bodies
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function pickCelestialBody(clientX, clientY) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(pickableMeshes, false);
+        if (hits.length > 0) {
+          const idx = hits[0].object.userData.bodyIndex;
+          if (typeof idx === 'number') {
+            selectBody(idx);
+            return true;
+          }
+        }
+        return false;
+      }
+
+      let pointerDownPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        if (renderer.xr.isPresenting) return;
+        isDragging = true;
+        dragMode = e.button === 2 || e.shiftKey ? 'pan' : 'orbit';
+        prevPointer = { x: e.clientX, y: e.clientY };
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging || renderer.xr.isPresenting) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+
+        if (dragMode === 'orbit') {
+          spherical.theta -= dx * 0.0065;
+          spherical.phi = THREE.MathUtils.clamp(spherical.phi - dy * 0.0065, 0.15, Math.PI - 0.15);
+          updateCameraFromSpherical();
+        } else {
+          const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+          const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+          const panFactor = spherical.radius * 0.0014;
+          cameraTarget.addScaledVector(right, -dx * panFactor);
+          cameraTarget.addScaledVector(up, dy * panFactor);
+          updateCameraFromSpherical();
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (moveDist < 6 && !renderer.xr.isPresenting) {
+          pickCelestialBody(e.clientX, e.clientY);
+        }
+      });
+
+      renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Scroll wheel zoom
+      renderer.domElement.addEventListener(
+        'wheel',
+        (e) => {
+          if (renderer.xr.isPresenting) return;
+          e.preventDefault();
+          spherical.radius = THREE.MathUtils.clamp(spherical.radius * (1 + e.deltaY * 0.001), 3.5, 115);
+          updateCameraFromSpherical();
+        },
+        { passive: false }
+      );
+
+      // Pinch-to-zoom touch support
+      renderer.domElement.addEventListener(
+        'touchstart',
+        (e) => {
+          if (e.touches.length === 2) {
+            activePinchDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+          }
+        },
+        { passive: true }
+      );
+
+      renderer.domElement.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.touches.length === 2 && activePinchDist !== null && !renderer.xr.isPresenting) {
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            const delta = activePinchDist - dist;
+            activePinchDist = dist;
+            spherical.radius = THREE.MathUtils.clamp(spherical.radius + delta * 0.06, 3.5, 115);
+            updateCameraFromSpherical();
+          }
+        },
+        { passive: true }
+      );
+
+      renderer.domElement.addEventListener('touchend', () => {
+        activePinchDist = null;
+      });
+
+      // =========================================================================
+      // 6. WEBXR AUGMENTED REALITY ('immersive-ar' + hit-test placement)
+      // =========================================================================
+      const enterArBtn = document.getElementById('enter-ar-btn');
+      const arBtnLabel = document.getElementById('ar-btn-label');
+      const arStatusText = document.getElementById('ar-status-text');
+      const arPlacementBanner = document.getElementById('ar-placement-banner');
+      const arPlacementMsg = document.getElementById('ar-placement-msg');
+      const toastBox = document.getElementById('toast-box');
+
+      let xrSession = null;
+      let hitTestSource = null;
+      let hitTestSourceRequested = false;
+      let arModelPlaced = false;
+      let savedSystemScale = 1.0;
+
+      // Reticle ring showing detected real-world surface in AR
+      const reticleGeo = new THREE.RingGeometry(0.14, 0.19, 36);
+      reticleGeo.rotateX(-Math.PI / 2);
+      const reticleMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.9
+      });
+      const reticle = new THREE.Mesh(reticleGeo, reticleMat);
+      reticle.matrixAutoUpdate = false;
+      reticle.visible = false;
+      scene.add(reticle);
+
+      function showToast(msg, duration = 4200) {
+        toastBox.textContent = msg;
+        toastBox.classList.remove('hidden');
+        clearTimeout(showToast._timer);
+        showToast._timer = setTimeout(() => {
+          toastBox.classList.add('hidden');
+        }, duration);
+      }
+
+      async function checkArSupport() {
+        if (!navigator.xr || !navigator.xr.isSessionSupported) {
+          arStatusText.textContent = '3D Режим • WebXR AR қолданбайтын браузер';
+          enterArBtn.disabled = true;
+          enterArBtn.classList.remove('ar-btn-pulse');
+          arBtnLabel.textContent = 'AR қолжетімсіз';
+          return;
+        }
+
+        try {
+          const supported = await navigator.xr.isSessionSupported('immersive-ar');
+          if (supported) {
+            arStatusText.textContent = 'WebXR AR дайын • Камера арқылы бетке қоюға болады';
+            enterArBtn.disabled = false;
+          } else {
+            arStatusText.textContent = '3D Режим • Бұл құрылғыда immersive-ar жоқ';
+            enterArBtn.disabled = true;
+            enterArBtn.classList.remove('ar-btn-pulse');
+            arBtnLabel.textContent = 'AR қолжетімсіз';
+          }
+        } catch (err) {
+          arStatusText.textContent = '3D Режим • WebXR тексерілмеді';
+          enterArBtn.disabled = true;
+          enterArBtn.classList.remove('ar-btn-pulse');
+        }
+      }
+
+      function placeSolarSystemAtMatrix(matrix) {
+        solarSystemGroup.position.setFromMatrixPosition(matrix);
+        // Scale down nicely for tabletop/floor AR inspection
+        const arScale = Math.min(savedSystemScale * 0.045, 0.14);
+        solarSystemGroup.scale.setScalar(arScale);
+        arModelPlaced = true;
+        reticle.visible = false;
+        arPlacementMsg.textContent = 'Күн жүйесі орналастырылды! Масштабты төменгі сырғытпамен реттеңіз.';
+      }
+
+      async function toggleArSession() {
+        if (xrSession) {
+          await xrSession.end();
+          return;
+        }
+
+        if (!navigator.xr) {
+          showToast('WebXR AR тек ARCore/ARKit қолдайтын мобильді браузерлерде жұмыс істейді.');
+          return;
+        }
+
+        try {
+          const sessionInit = {
+            requiredFeatures: ['local-floor'],
+            optionalFeatures: ['hit-test', 'dom-overlay'],
+            domOverlay: { root: document.body }
+          };
+
+          const session = await navigator.xr.requestSession('immersive-ar', sessionInit);
+          xrSession = session;
+          hitTestSourceRequested = false;
+          hitTestSource = null;
+          arModelPlaced = false;
+
+          document.body.classList.add('xr-active');
+          starfield.visible = false;
+          savedSystemScale = parseFloat(scaleSlider.value) || 1.0;
+
+          // Position model slightly in front of user initially until hit-test places it
+          solarSystemGroup.position.set(0, -0.25, -1.6);
+          solarSystemGroup.scale.setScalar(0.035);
+
+          arBtnLabel.textContent = 'AR-дан шығу / Exit AR';
+          arPlacementBanner.classList.remove('hidden');
+          arPlacementMsg.textContent = 'Үстел немесе еден бетін бағыттап, экранды түртіңіз...';
+
+          await renderer.xr.setSession(session);
+
+          session.addEventListener('select', () => {
+            if (reticle.visible) {
+              placeSolarSystemAtMatrix(reticle.matrix);
+            } else {
+              // Tap-to-place fallback directly in front of camera if hit-test hasn't locked
+              const forward = new THREE.Vector3(0, 0, -1.35).applyQuaternion(camera.quaternion);
+              const pos = new THREE.Vector3().copy(camera.position).add(forward);
+              solarSystemGroup.position.copy(pos);
+              solarSystemGroup.scale.setScalar(Math.min(savedSystemScale * 0.04, 0.12));
+              arModelPlaced = true;
+              arPlacementMsg.textContent = 'Модель алдыңғы кеңістікке орналастырылды.';
+            }
+          });
+
+          session.addEventListener('end', () => {
+            xrSession = null;
+            hitTestSource = null;
+            hitTestSourceRequested = false;
+            reticle.visible = false;
+            arPlacementBanner.classList.add('hidden');
+            document.body.classList.remove('xr-active');
+            starfield.visible = true;
+            arBtnLabel.textContent = 'AR режиміне өту / Enter AR';
+
+            solarSystemGroup.position.set(0, 0, 0);
+            solarSystemGroup.scale.setScalar(savedSystemScale);
+            resetView();
+          });
+        } catch (err) {
+          showToast('AR сессиясын бастау мүмкін болмады: ' + (err.message || err));
+        }
+      }
+
+      enterArBtn.addEventListener('click', toggleArSession);
+      checkArSupport();
+
+      // =========================================================================
+      // 7. HUD CONTROLS & PLANET INFO CARD
+      // =========================================================================
+      const bodySelector = document.getElementById('body-selector');
+      const infoCard = document.getElementById('info-card');
+      const infoSwatch = document.getElementById('info-swatch');
+      const infoTitleKk = document.getElementById('info-title-kk');
+      const infoTitleEn = document.getElementById('info-title-en');
+      const infoDistance = document.getElementById('info-distance');
+      const infoPeriod = document.getElementById('info-period');
+      const infoRadius = document.getElementById('info-radius');
+      const infoDesc = document.getElementById('info-desc');
+      const closeInfoBtn = document.getElementById('close-info-btn');
+
+      const playPauseBtn = document.getElementById('play-pause-btn');
+      const playPauseLabel = document.getElementById('play-pause-label');
+      const iconPause = document.getElementById('icon-pause');
+      const iconPlay = document.getElementById('icon-play');
+
+      const orbitsToggleBtn = document.getElementById('orbits-toggle-btn');
+      const speedSlider = document.getElementById('speed-slider');
+      const speedValue = document.getElementById('speed-value');
+      const scaleSlider = document.getElementById('scale-slider');
+      const scaleValue = document.getElementById('scale-value');
+      const resetViewBtn = document.getElementById('reset-view-btn');
+
+      const soundToggleBtn = document.getElementById('sound-toggle-btn');
+      const soundIconOn = document.getElementById('sound-icon-on');
+      const soundIconOff = document.getElementById('sound-icon-off');
+      const soundLabel = document.getElementById('sound-label');
+
+      let isPlaying = true;
+      let orbitSpeedMultiplier = 1.0;
+      let orbitsVisible = true;
+      const selectorButtons = [];
+
+      // Populate selector pills
+      CELESTIAL_DATA.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'glass rounded-full px-3 py-1.5 text-xs font-medium text-slate-200 hover:text-white hover:border-sky-400/60 transition flex items-center gap-1.5 shrink-0';
+        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color}"></span><span>${item.nameKk}</span>`;
+        btn.addEventListener('click', () => selectBody(idx));
+        bodySelector.appendChild(btn);
+        selectorButtons.push(btn);
+      });
+
+      function selectBody(index) {
+        selectedBodyIndex = index;
+        const item = CELESTIAL_DATA[index];
+        spaceAudio.playSelectTone(index);
+
+        selectorButtons.forEach((b, i) => {
+          if (i === index) {
+            b.classList.add('border-sky-400', 'bg-sky-500/20', 'text-white');
+          } else {
+            b.classList.remove('border-sky-400', 'bg-sky-500/20', 'text-white');
+          }
+        });
+
+        infoSwatch.style.backgroundColor = item.color;
+        infoTitleKk.textContent = item.nameKk;
+        infoTitleEn.textContent = item.nameEn;
+        infoDistance.textContent = item.distanceText;
+        infoPeriod.textContent = item.periodText;
+        infoRadius.textContent = item.radiusText;
+        infoDesc.textContent = item.desc;
+        infoCard.classList.remove('hidden');
+
+        if (!renderer.xr.isPresenting) {
+          const targetRadius = Math.max(item.radius * 4.2, 2.2);
+          spherical.radius = THREE.MathUtils.clamp(targetRadius, 2.2, 45);
+        }
+      }
+
+      closeInfoBtn.addEventListener('click', () => {
+        selectedBodyIndex = null;
+        selectionRing.visible = false;
+        infoCard.classList.add('hidden');
+        selectorButtons.forEach((b) => b.classList.remove('border-sky-400', 'bg-sky-500/20', 'text-white'));
+      });
+
+      playPauseBtn.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        if (isPlaying) {
+          playPauseLabel.textContent = 'Кідірту / Pause';
+          iconPause.classList.remove('hidden');
+          iconPlay.classList.add('hidden');
+        } else {
+          playPauseLabel.textContent = 'Жалғастыру / Play';
+          iconPause.classList.add('hidden');
+          iconPlay.classList.remove('hidden');
+        }
+      });
+
+      orbitsToggleBtn.addEventListener('click', () => {
+        orbitsVisible = !orbitsVisible;
+        orbitLines.forEach((line) => {
+          line.visible = orbitsVisible;
+        });
+        orbitsToggleBtn.textContent = orbitsVisible ? 'Орбиталар: Ашық' : 'Орбиталар: Жабық';
+      });
+
+      speedSlider.addEventListener('input', (e) => {
+        orbitSpeedMultiplier = parseFloat(e.target.value);
+        speedValue.textContent = `${orbitSpeedMultiplier.toFixed(1)}x`;
+      });
+
+      scaleSlider.addEventListener('input', (e) => {
+        const val = parseFloat(e.target.value);
+        savedSystemScale = val;
+        scaleValue.textContent = `${val.toFixed(2)}x`;
+
+        if (renderer.xr.isPresenting) {
+          solarSystemGroup.scale.setScalar(val * 0.045);
+        } else {
+          solarSystemGroup.scale.setScalar(val);
+        }
+      });
+
+      resetViewBtn.addEventListener('click', () => {
+        if (renderer.xr.isPresenting && !arModelPlaced) {
+          solarSystemGroup.position.set(0, -0.25, -1.6);
+        } else if (!renderer.xr.isPresenting) {
+          resetView();
+          selectorButtons.forEach((b) => b.classList.remove('border-sky-400', 'bg-sky-500/20', 'text-white'));
+        }
+      });
+
+      soundToggleBtn.addEventListener('click', () => {
+        const active = spaceAudio.toggle();
+        if (active) {
+          soundIconOn.classList.remove('hidden');
+          soundIconOff.classList.add('hidden');
+          soundLabel.textContent = 'Дыбыс: Қосулы';
+          spaceAudio.playSelectTone(2);
+        } else {
+          soundIconOn.classList.add('hidden');
+          soundIconOff.classList.remove('hidden');
+          soundLabel.textContent = 'Дыбыс: Өшірулі';
+        }
+      });
+
+      // =========================================================================
+      // 8. RESPONSIVE RESIZE & ANIMATION LOOP (3D + WebXR Hit-Test)
+      // =========================================================================
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+      const worldPosVec = new THREE.Vector3();
+
+      function renderFrame(timestamp, frame) {
+        const delta = Math.min(clock.getDelta(), 0.05);
+
+        // Handle WebXR hit-test surface reticle before placement
+        if (frame && renderer.xr.isPresenting) {
+          const session = renderer.xr.getSession();
+          const refSpace = renderer.xr.getReferenceSpace();
+
+          if (session && refSpace && session.requestHitTestSource) {
+            if (!hitTestSourceRequested) {
+              session.requestReferenceSpace('viewer').then((viewerSpace) => {
+                session.requestHitTestSource({ space: viewerSpace }).then((source) => {
+                  hitTestSource = source;
+                }).catch(() => {});
+              }).catch(() => {});
+              hitTestSourceRequested = true;
+            }
+
+            if (hitTestSource && !arModelPlaced) {
+              const hitTestResults = frame.getHitTestResults(hitTestSource);
+              if (hitTestResults.length > 0) {
+                const hit = hitTestResults[0];
+                const pose = hit.getPose(refSpace);
+                if (pose) {
+                  reticle.visible = true;
+                  reticle.matrix.fromArray(pose.transform.matrix);
+                  arPlacementMsg.textContent = 'Жазық бет табылды! Орналастыру үшін экранды басыңыз.';
+                }
+              } else {
+                reticle.visible = false;
+              }
+            }
+          }
+        }
+
+        // Animate planets, orbits & axial rotations
+        const step = isPlaying ? delta * orbitSpeedMultiplier : 0;
+
+        bodyEntries.forEach((entry) => {
+          const { data, mesh, a, b } = entry;
+          mesh.rotation.y += data.rotationSpeed * step * 0.65;
+
+          if (data.distance > 0) {
+            entry.angle += data.orbitSpeed * step * 0.42;
+            mesh.position.x = Math.cos(entry.angle) * a;
+            mesh.position.z = Math.sin(entry.angle) * b;
+          }
+        });
+
+        if (moonPivot) {
+          moonPivot.rotation.y += 2.6 * step;
+        }
+
+        // Follow selected celestial body smoothly in 3D mode
+        if (selectedBodyIndex !== null && bodyEntries[selectedBodyIndex]) {
+          const targetBody = bodyEntries[selectedBodyIndex];
+          targetBody.mesh.getWorldPosition(worldPosVec);
+
+          selectionRing.visible = true;
+          selectionRing.position.copy(worldPosVec);
+          const ringScale = targetBody.data.radius * solarSystemGroup.scale.x;
+          selectionRing.scale.setScalar(Math.max(ringScale, 0.04));
+
+          if (!renderer.xr.isPresenting) {
+            cameraTarget.lerp(worldPosVec, 0.1);
+            updateCameraFromSpherical();
+          }
+        } else {
+          selectionRing.visible = false;
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      renderer.setAnimationLoop(renderFrame);
+    })();
+  </script>
+</body>
+</html>
